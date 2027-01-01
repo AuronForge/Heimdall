@@ -1,0 +1,38 @@
+groups:
+  - name: heimdall-security-and-sla
+    rules:
+      - alert: HeimdallZitadelCircuitOpen
+        expr: heimdall_circuit_breaker_state{service="zitadel"} == 1
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Heimdall Circuit Breaker para Zitadel está ABERTO"
+          description: "A comunicação da heimdall-api com o Zitadel falhou consecutivamente e abriu o circuit breaker."
+
+      - alert: HeimdallHighAuthzLatency
+        expr: histogram_quantile(0.95, sum(rate(heimdall_http_request_duration_ms_bucket[5m])) by (le)) > 50
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latência p95 da heimdall-api acima de 50ms"
+          description: "O p95 das requisições na heimdall-api ultrapassou 50ms nos últimos 2 minutos."
+
+      - alert: HeimdallAuthFailuresSpike
+        expr: sum(rate(heimdall_http_status_total{status=~"401|403|429"}[5m])) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Pico de respostas 401/403/429 no Heimdall"
+          description: "Taxa elevada de acessos negados ou rate-limited — verificar possível abuso ou misconfiguração de módulo."
+
+      - alert: HeimdallSeatLimitBlocksDetected
+        expr: increase(heimdall_seat_limit_blocks_total[1h]) > 0
+        for: 1m
+        labels:
+          severity: info
+        annotations:
+          summary: "Empresa atingiu limite de assentos (upsell/upgrade)"
+          description: "Uma organização atingiu o limite max_seats em um módulo do Hub AuronForge."

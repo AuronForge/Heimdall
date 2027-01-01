@@ -1,0 +1,38 @@
+name: CI — Heimdall SDK Python
+
+on:
+  push:
+    branches: [main, develop, "release/**", "feature/**", "hotfix/**"]
+  pull_request:
+    branches: [main, develop, "release/**"]
+
+concurrency:
+  group: ci-heimdall-sdk-python-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate GitFlow source branch name
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ ! "$HEAD_REF" =~ ^(develop|feature/.+|hotfix/.+|release/.+)$ ]]; then
+            echo "Invalid GitFlow branch '$HEAD_REF'. Expected feature/*, hotfix/*, release/*, or develop."
+            exit 1
+          fi
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: pytest -v

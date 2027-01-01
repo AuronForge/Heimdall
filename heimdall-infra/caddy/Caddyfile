@@ -1,0 +1,53 @@
+# =============================================================================
+# Heimdall Local Reverse Proxy (Caddy)
+# =============================================================================
+# Routes identity & Zitadel endpoints to Zitadel, and /v1/* to heimdall-api.
+# =============================================================================
+
+{$CADDY_SITE_ADDRESS::8080} {
+	# Local proxy healthcheck endpoint
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# -------------------------------------------------------------------------
+	# Heimdall API (Control Plane & Authorization API)
+	# Placeholder upstream ready for when heimdall-api starts locally or in Docker.
+	# -------------------------------------------------------------------------
+	@heimdall_api path /v1/*
+	handle @heimdall_api {
+		reverse_proxy {$HEIMDALL_API_UPSTREAM:host.docker.internal:3000} {
+			header_up Host {http.request.host}
+			header_up X-Real-IP {http.request.remote.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+
+	# -------------------------------------------------------------------------
+	# Zitadel Identity Provider (OIDC, OAuth2, Management, Admin, Auth & UI)
+	# -------------------------------------------------------------------------
+	@zitadel {
+		path /oauth/*
+		path /oidc/*
+		path /.well-known/*
+		path /management/*
+		path /auth/*
+		path /admin/*
+		path /v2/*
+		path /ui/*
+		path /assets/*
+		path /debug/*
+	}
+	handle @zitadel {
+		reverse_proxy h2c://zitadel:8080 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Host {http.request.host}
+			header_up X-Forwarded-Proto {http.request.scheme}
+		}
+	}
+
+	# Fallback for unmatched routes
+	handle {
+		respond "Heimdall Gateway: route not found" 404
+	}
+}

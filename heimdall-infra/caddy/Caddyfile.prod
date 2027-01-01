@@ -1,0 +1,57 @@
+# =============================================================================
+# Heimdall Production Reverse Proxy (Caddy — Automatic TLS via Let's Encrypt)
+# =============================================================================
+# Domain: auth.auronforge.ai (override via CADDY_SITE_ADDRESS)
+# =============================================================================
+
+{$CADDY_SITE_ADDRESS:auth.auronforge.ai} {
+	encode zstd gzip
+
+	# Security Headers (B2B Enterprise Baseline)
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# Heimdall Control & Authorization API
+	@heimdall_api path /v1/*
+	handle @heimdall_api {
+		reverse_proxy {$HEIMDALL_API_UPSTREAM:heimdall-api:3000} {
+			header_up Host {http.request.host}
+			header_up X-Real-IP {http.request.remote.host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Zitadel Identity Provider (OIDC, OAuth 2.1, Management, Admin, Auth, Login UI)
+	@zitadel {
+		path /oauth/*
+		path /oidc/*
+		path /.well-known/*
+		path /management/*
+		path /auth/*
+		path /admin/*
+		path /v2/*
+		path /ui/*
+		path /assets/*
+	}
+	handle @zitadel {
+		reverse_proxy h2c://zitadel:8080 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Host {http.request.host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Heimdall Self-Service & Admin Web Portal
+	handle {
+		reverse_proxy {$HEIMDALL_WEB_UPSTREAM:heimdall-web:80}
+	}
+}

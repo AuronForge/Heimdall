@@ -1,0 +1,26 @@
+name: CD — Heimdall SDK Python
+
+on:
+  push:
+    branches: [develop, "release/**", main]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade pip build
+      - run: pip install -e ".[dev]"
+      - run: pytest -v
+      - run: python -m build
+      - name: Upload wheel & sdist
+        uses: actions/upload-artifact@v4
+        with:
+          name: heimdall-sdk-python-dist-${{ github.sha }}
+          path: dist/
+          retention-days: 14

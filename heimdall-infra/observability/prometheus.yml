@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: "heimdall-api"
+    metrics_path: /v1/metrics
+    static_configs:
+      - targets: ["host.docker.internal:3000"]
+        labels:
+          service: "heimdall-api"
+          hub: "auronforge"
+
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]

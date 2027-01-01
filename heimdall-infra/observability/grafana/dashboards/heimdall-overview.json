@@ -1,0 +1,60 @@
+{
+  "uid": "heimdall-overview",
+  "title": "Heimdall — Identity, AuthZ & Governance Overview",
+  "tags": ["heimdall", "auronforge", "security", "authz"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Zitadel Circuit Breaker (0=OK, 1=OPEN)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "heimdall_circuit_breaker_state{service=\"zitadel\"}", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Latência HTTP p95 (ms)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(heimdall_http_request_duration_ms_bucket[5m])) by (le))", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "AuthZ Cache Hit Ratio (%)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "100 * sum(heimdall_authz_cache_total{result=\"hit\"}) / clamp_min(sum(heimdall_authz_cache_total), 1)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Bloqueios por Limite de Assentos (Upsell)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "targets": [{ "expr": "sum(heimdall_seat_limit_blocks_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Decisões AuthZ PDP por Módulo e Resultado",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [{ "expr": "sum by (module, decision) (rate(heimdall_authz_decisions_total[5m]))", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Introspecções de Scoped PAT (MCP Local)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [{ "expr": "sum by (result) (rate(heimdall_pat_introspections_total[5m]))", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "HTTP Status Codes (200 / 401 / 403 / 429 / 500)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
+      "targets": [{ "expr": "sum by (status) (rate(heimdall_http_status_total[5m]))", "refId": "A" }]
+    }
+  ]
+}

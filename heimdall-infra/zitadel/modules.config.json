@@ -1,0 +1,193 @@
+{
+  "$schema": "https://auronforge.internal/schemas/heimdall-modules.v1.json",
+  "hub": {
+    "projectName": "AuronForge Hub",
+    "defaultOrgName": "AuronForge",
+    "projectRoleAssertion": true,
+    "projectRoleCheck": true,
+    "baseOrgRoles": [
+      {
+        "key": "platform:super_admin",
+        "displayName": "AuronForge Platform Super Admin",
+        "group": "platform"
+      },
+      {
+        "key": "org:owner",
+        "displayName": "Organization Owner",
+        "group": "org"
+      },
+      {
+        "key": "org:admin",
+        "displayName": "Organization Admin",
+        "group": "org"
+      },
+      {
+        "key": "org:member",
+        "displayName": "Organization Member",
+        "group": "org"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "moduleId": "ultron",
+      "displayName": "Ultron",
+      "placeholder": false,
+      "description": "Orquestracao de agentes, memoria RAG e telemetria operacional do Hub AuronForge.",
+      "entitlementRole": "module:ultron",
+      "roles": [
+        {
+          "key": "ultron:admin",
+          "displayName": "Ultron Admin",
+          "group": "ultron"
+        },
+        {
+          "key": "ultron:operator",
+          "displayName": "Ultron Operator",
+          "group": "ultron"
+        },
+        {
+          "key": "ultron:viewer",
+          "displayName": "Ultron Viewer",
+          "group": "ultron"
+        }
+      ],
+      "serviceAccount": {
+        "username": "sa-ultron",
+        "name": "Ultron Service Account (M2M / RFC 8693)",
+        "description": "Service account M2M do modulo Ultron habilitada para RFC 8693 Token Exchange.",
+        "accessTokenType": "ACCESS_TOKEN_TYPE_JWT",
+        "tokenExchangeEnabled": true
+      },
+      "mcpProtectedResource": "http://localhost:8080/v1/mcp/ultron"
+    },
+    {
+      "moduleId": "minerva",
+      "displayName": "Minerva",
+      "placeholder": false,
+      "description": "Gestao de artefatos, templates, conhecimento e analytics do Hub AuronForge.",
+      "entitlementRole": "module:minerva",
+      "roles": [
+        {
+          "key": "minerva:admin",
+          "displayName": "Minerva Admin",
+          "group": "minerva"
+        },
+        {
+          "key": "minerva:operator",
+          "displayName": "Minerva Operator",
+          "group": "minerva"
+        },
+        {
+          "key": "minerva:viewer",
+          "displayName": "Minerva Viewer",
+          "group": "minerva"
+        }
+      ],
+      "serviceAccount": {
+        "username": "sa-minerva",
+        "name": "Minerva Service Account (M2M / RFC 8693)",
+        "description": "Service account M2M do modulo Minerva habilitada para RFC 8693 Token Exchange.",
+        "accessTokenType": "ACCESS_TOKEN_TYPE_JWT",
+        "tokenExchangeEnabled": true
+      },
+      "mcpProtectedResource": "http://localhost:8080/v1/mcp/minerva"
+    },
+    {
+      "moduleId": "jarvis",
+      "displayName": "Jarvis",
+      "placeholder": false,
+      "description": "Modulo Jarvis do Hub de IA AuronForge.",
+      "entitlementRole": "module:jarvis",
+      "roles": [
+        {
+          "key": "jarvis:admin",
+          "displayName": "Jarvis Admin",
+          "group": "jarvis"
+        },
+        {
+          "key": "jarvis:operator",
+          "displayName": "Jarvis Operator",
+          "group": "jarvis"
+        },
+        {
+          "key": "jarvis:viewer",
+          "displayName": "Jarvis Viewer",
+          "group": "jarvis"
+        }
+      ],
+      "serviceAccount": {
+        "username": "sa-jarvis",
+        "name": "Jarvis Service Account (M2M / RFC 8693)",
+        "description": "Service account M2M do modulo Jarvis habilitada para RFC 8693 Token Exchange.",
+        "accessTokenType": "ACCESS_TOKEN_TYPE_JWT",
+        "tokenExchangeEnabled": true
+      },
+      "mcpProtectedResource": "http://localhost:8080/v1/mcp/jarvis"
+    },
+    {
+      "moduleId": "pandora",
+      "displayName": "Pandora",
+      "placeholder": false,
+      "description": "Modulo Pandora do Hub de IA AuronForge.",
+      "entitlementRole": "module:pandora",
+      "roles": [
+        {
+          "key": "pandora:admin",
+          "displayName": "Pandora Admin",
+          "group": "pandora"
+        },
+        {
+          "key": "pandora:operator",
+          "displayName": "Pandora Operator",
+          "group": "pandora"
+        },
+        {
+          "key": "pandora:viewer",
+          "displayName": "Pandora Viewer",
+          "group": "pandora"
+        }
+      ],
+      "serviceAccount": {
+        "username": "sa-pandora",
+        "name": "Pandora Service Account (M2M / RFC 8693)",
+        "description": "Service account M2M do modulo Pandora habilitada para RFC 8693 Token Exchange.",
+        "accessTokenType": "ACCESS_TOKEN_TYPE_JWT",
+        "tokenExchangeEnabled": true
+      },
+      "mcpProtectedResource": "http://localhost:8080/v1/mcp/pandora"
+    },
+    {
+      "moduleId": "alexandria",
+      "displayName": "Alexandria",
+      "placeholder": false,
+      "description": "Base de conhecimento, playbooks e FAQs do Hub de IA AuronForge.",
+      "entitlementRole": "module:alexandria",
+      "roles": [
+        {
+          "key": "alexandria:admin",
+          "displayName": "Alexandria Admin",
+          "group": "alexandria"
+        },
+        {
+          "key": "alexandria:operator",
+          "displayName": "Alexandria Operator",
+          "group": "alexandria"
+        },
+        {
+          "key": "alexandria:viewer",
+          "displayName": "Alexandria Viewer",
+          "group": "alexandria"
+        }
+      ],
+      "serviceAccount": {
+        "username": "sa-alexandria",
+        "name": "Alexandria Service Account (M2M / RFC 8693)",
+        "description": "Service account M2M do modulo Alexandria habilitada para RFC 8693 Token Exchange.",
+        "accessTokenType": "ACCESS_TOKEN_TYPE_JWT",
+        "tokenExchangeEnabled": true
+      },
+      "mcpProtectedResource": "http://localhost:8080/v1/mcp/alexandria"
+    }
+  ]
+}

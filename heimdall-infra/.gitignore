@@ -1,0 +1,35 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Local volumes & runtime data
+data/
+volumes/
+postgres_data/
+redis_data/
+caddy_data/
+caddy_config/
+machinekey/
+
+# Cryptographic keys, certificates & service account credentials
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*key*.json
+*secret*.json
+*credentials*.json
+service-account*.json
+bootstrap-pat.txt
+
+# Keep declarative module configuration tracked
+!zitadel/modules.config.json
+
+# Logs & OS/Editor artifacts
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

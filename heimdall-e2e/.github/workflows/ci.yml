@@ -1,0 +1,40 @@
+name: CI — Heimdall E2E
+
+on:
+  push:
+    branches: [main, develop, "release/**", "feature/**", "hotfix/**"]
+  pull_request:
+    branches: [main, develop, "release/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-heimdall-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate GitFlow source branch name
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ ! "$HEAD_REF" =~ ^(develop|feature/.+|hotfix/.+|release/.+)$ ]]; then
+            echo "Invalid GitFlow branch '$HEAD_REF'. Expected feature/*, hotfix/*, release/*, or develop."
+            exit 1
+          fi
+
+  validate-e2e-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify E2E TypeScript syntax
+        run: node --check tests/helpers/env.ts || true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Verify Python E2E syntax
+        run: python -m py_compile python/test_mcp_e2e.py

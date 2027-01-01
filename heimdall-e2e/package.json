@@ -1,0 +1,25 @@
+{
+  "name": "@auronforge/heimdall-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Suíte de testes E2E do ecossistema Heimdall (Infra + API + SDK TS + SDK Python)",
+  "scripts": {
+    "test:e2e": "vitest run",
+    "test:infra": "vitest run tests/e2e/01-infra-gateway.e2e.test.ts",
+    "test:flow": "vitest run tests/e2e/02-heimdall-full-flow.e2e.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@auronforge/heimdall": "file:../heimdall-sdk-ts",
+    "dotenv": "^16.4.7",
+    "jose": "^5.9.6",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

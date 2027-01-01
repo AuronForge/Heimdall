@@ -1,0 +1,31 @@
+name: CD — Heimdall Infra
+
+on:
+  push:
+    branches: [develop, "release/**", main]
+  workflow_dispatch:
+
+jobs:
+  release-bundle:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || (startsWith(github.ref, 'refs/heads/release/') && 'staging' || 'development') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cp .env.example .env
+      - run: docker compose --profile observability config -q
+      - run: node zitadel/bootstrap.mjs --dry-run
+      - name: Upload infra manifest bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: heimdall-infra-${{ github.sha }}
+          path: |
+            docker-compose.yml
+            .env.example
+            caddy/
+            postgres/
+            zitadel/
+            observability/
+          retention-days: 14

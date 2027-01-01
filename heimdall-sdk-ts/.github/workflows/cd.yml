@@ -1,0 +1,27 @@
+name: CD — Heimdall SDK TypeScript
+
+on:
+  push:
+    branches: [develop, "release/**", main]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm pack
+      - name: Upload npm tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: heimdall-sdk-ts-pkg-${{ github.sha }}
+          path: "*.tgz"
+          retention-days: 14

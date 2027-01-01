@@ -1,0 +1,20 @@
+# Dependencies & builds
+**/node_modules/
+**/dist/
+**/.venv/
+**/__pycache__/
+**/*.egg-info/
+**/coverage/
+**/.pytest_cache/
+
+# Secrets & local runtime state (NEVER commit)
+**/.env
+**/.env.local
+heimdall-infra/machinekey/
+heimdall-infra/backups/
+heimdall-infra/data/
+heimdall-infra/volumes/
+*.pem
+*.key
+bootstrap-pat.txt
+*.log

@@ -1,0 +1,69 @@
+name: CI — Heimdall API
+
+on:
+  push:
+    branches: [main, develop, "release/**", "feature/**", "hotfix/**"]
+  pull_request:
+    branches: [main, develop, "release/**"]
+
+concurrency:
+  group: ci-heimdall-api-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate GitFlow source branch name
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ ! "$HEAD_REF" =~ ^(develop|feature/.+|hotfix/.+|release/.+)$ ]]; then
+            echo "Invalid GitFlow branch '$HEAD_REF'. Expected feature/*, hotfix/*, release/*, or develop."
+            exit 1
+          fi
+
+  test-and-build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: heimdall
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Run migrations against CI Postgres
+        env:
+          DATABASE_URL: postgres://postgres:ci_password@localhost:5432/heimdall
+        run: npm run migrate
+      - name: Run unit & Redis adapter tests
+        env:
+          DATABASE_URL: postgres://postgres:ci_password@localhost:5432/heimdall
+          REDIS_URL: redis://localhost:6379
+        run: npm test
+      - run: npm run build

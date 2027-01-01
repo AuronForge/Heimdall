@@ -1,0 +1,30 @@
+name: CD — Heimdall API
+
+on:
+  push:
+    branches: [develop, "release/**", main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || (startsWith(github.ref, 'refs/heads/release/') && 'staging' || 'development') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: heimdall-api-dist-${{ github.sha }}
+          path: |
+            dist/
+            migrations/
+            package.json
+            package-lock.json
+          retention-days: 14

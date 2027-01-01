@@ -1,0 +1,42 @@
+name: CI — Heimdall Infra
+
+on:
+  push:
+    branches: [main, develop, "release/**", "feature/**", "hotfix/**"]
+  pull_request:
+    branches: [main, develop, "release/**"]
+
+concurrency:
+  group: ci-heimdall-infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate GitFlow source branch name
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ ! "$HEAD_REF" =~ ^(develop|feature/.+|hotfix/.+|release/.+)$ ]]; then
+            echo "Invalid GitFlow branch '$HEAD_REF'. Expected feature/*, hotfix/*, release/*, or develop."
+            exit 1
+          fi
+
+  validate-infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare dummy .env for compose validation
+        run: cp .env.example .env
+      - name: Validate Docker Compose (core + observability profile)
+        run: docker compose --profile observability config -q
+      - name: Validate Zitadel bootstrap script & dry-run
+        run: |
+          node --check zitadel/bootstrap.mjs
+          node zitadel/bootstrap.mjs --dry-run
+      - name: Validate Grafana dashboard JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('observability/grafana/dashboards/heimdall-overview.json','utf8'))"

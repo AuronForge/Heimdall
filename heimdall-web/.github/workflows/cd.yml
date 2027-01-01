@@ -1,0 +1,26 @@
+name: CD — Heimdall Web
+
+on:
+  push:
+    branches: [develop, "release/**", main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || (startsWith(github.ref, 'refs/heads/release/') && 'staging' || 'development') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Upload static bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: heimdall-web-dist-${{ github.sha }}
+          path: dist/
+          retention-days: 14

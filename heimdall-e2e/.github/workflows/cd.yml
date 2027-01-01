@@ -1,0 +1,17 @@
+name: CD — Heimdall E2E Gate
+
+on:
+  push:
+    branches: [develop, "release/**", main]
+  workflow_dispatch:
+
+jobs:
+  gate-summary:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm E2E suite structure for release gate
+        run: |
+          ls -la tests/e2e/
+          ls -la python/

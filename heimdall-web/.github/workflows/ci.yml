@@ -1,0 +1,37 @@
+name: CI — Heimdall Web
+
+on:
+  push:
+    branches: [main, develop, "release/**", "feature/**", "hotfix/**"]
+  pull_request:
+    branches: [main, develop, "release/**"]
+
+concurrency:
+  group: ci-heimdall-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  branch-policy:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate GitFlow source branch name
+        run: |
+          HEAD_REF="${{ github.head_ref }}"
+          if [[ ! "$HEAD_REF" =~ ^(develop|feature/.+|hotfix/.+|release/.+)$ ]]; then
+            echo "Invalid GitFlow branch '$HEAD_REF'. Expected feature/*, hotfix/*, release/*, or develop."
+            exit 1
+          fi
+
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
