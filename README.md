@@ -15,7 +15,7 @@ Plataforma centralizada de **Identidade (OIDC / OAuth 2.1)**, **Autorização Mu
 | [`heimdall-sdk-python/`](./heimdall-sdk-python/README.md) | Python (`auronforge-heimdall`) | SDK *plug and play* MCP-First para FastAPI/FastMCP/HTTP (plugado em **Jarvis** e **Alexandria**). |
 | [`heimdall-e2e/`](./heimdall-e2e/README.md) | Vitest + Pytest | Suíte caixa-preta ponta a ponta contra Zitadel + Caddy + PostgreSQL reais (10 testes TS + Python). |
 | [`brand/`](./brand/) | SVGs + Tailwind v4 Tokens | Kit oficial de marca alinhado ao AuronForge AI Hub (`#101419`, `#00A6E2`, `#71D1F6`, `#FFC400`). |
-| [`docs/`](./docs/) | Markdown | Desenho de Solução, Arquitetura, Contratos, Brand Book e Roadmap. |
+| [`docs/`](./docs/) | Markdown | Desenho de Solução, Arquitetura, Contratos, Brand Book, [Guia de Execução Local](./docs/guia-execucao-local.md) e [Guia Plug & Play de Integração](./docs/guia-integracao-plug-and-play.md). |
 
 ---
 
