@@ -1,0 +1,274 @@
+# =============================================================================
+# Heimdall by AuronForge — Production Self-Hosted Docker Compose
+# =============================================================================
+# Usage:
+#   1. Copy .env.prod.example -> .env.prod and fill all CHANGE_ME_* values
+#   2. Start core stack (6 containers — ONLY ports 80 & 443 are public):
+#        docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#   3. Optional observability stack (bound to 127.0.0.1 for SSH tunnel / VPN):
+#        docker compose -f docker-compose.prod.yml --env-file .env.prod --profile observability up -d
+# =============================================================================
+
+name: heimdall-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: heimdall-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-dbs.sql:/docker-entrypoint-initdb.d/01-init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - heimdall-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: heimdall-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-256mb}
+      - --maxmemory-policy
+      - allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    networks:
+      - heimdall-net
+
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:latest
+    container_name: heimdall-zitadel
+    restart: unless-stopped
+    command: start-from-init --masterkeyFromEnv --tlsMode disabled
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:?ZITADEL_MASTERKEY (32 chars) is required}
+      ZITADEL_EXTERNALSECURE: "true"
+      ZITADEL_EXTERNALDOMAIN: ${HEIMDALL_DOMAIN:?HEIMDALL_DOMAIN is required (e.g. auth.auronforge.ai)}
+      ZITADEL_EXTERNALPORT: "443"
+      ZITADEL_TLS_ENABLED: "false"
+
+      # Isolated database: zitadel
+      ZITADEL_DATABASE_POSTGRES_HOST: postgres
+      ZITADEL_DATABASE_POSTGRES_PORT: "5432"
+      ZITADEL_DATABASE_POSTGRES_DATABASE: ${ZITADEL_DB_NAME:-zitadel}
+      ZITADEL_DATABASE_POSTGRES_USER_USERNAME: ${ZITADEL_DB_USER:-zitadel}
+      ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: ${ZITADEL_DB_PASSWORD:?ZITADEL_DB_PASSWORD is required}
+      ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE: disable
+      ZITADEL_DATABASE_POSTGRES_ADMIN_USERNAME: ${POSTGRES_USER:-postgres}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      ZITADEL_DATABASE_POSTGRES_ADMIN_SSL_MODE: disable
+
+      # First instance bootstrap admin & machine PAT (used by zitadel/bootstrap.mjs)
+      ZITADEL_FIRSTINSTANCE_ORG_NAME: ${ZITADEL_ROOT_ORG_NAME:-Heimdall Root}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_USERNAME: ${ZITADEL_ADMIN_USERNAME:-heimdall-admin}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD: ${ZITADEL_ADMIN_PASSWORD:?ZITADEL_ADMIN_PASSWORD is required}
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: ${ZITADEL_BOOTSTRAP_SA_USER:-bootstrap-sa}
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: "Heimdall Bootstrap SA"
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2029-01-01T00:00:00Z"
+      ZITADEL_FIRSTINSTANCE_PATPATH: /machinekey/bootstrap-pat.txt
+    expose:
+      - "8080"
+    volumes:
+      - ./machinekey:/machinekey
+    healthcheck:
+      test: ["CMD", "/app/zitadel", "ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    networks:
+      - heimdall-net
+
+  heimdall-api:
+    image: ${HEIMDALL_API_IMAGE:-heimdall-api:latest}
+    build:
+      context: ../heimdall-api
+      dockerfile: Dockerfile
+    container_name: heimdall-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      zitadel:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "4307"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://${HEIMDALL_DB_USER:-postgres}:${HEIMDALL_DB_PASSWORD:?HEIMDALL_DB_PASSWORD is required}@postgres:5432/${HEIMDALL_DB_NAME:-heimdall}
+      REDIS_URL: redis://redis:6379
+      ZITADEL_ISSUER_URL: https://${HEIMDALL_DOMAIN:?HEIMDALL_DOMAIN is required}
+      ZITADEL_API_URL: https://${HEIMDALL_DOMAIN:?HEIMDALL_DOMAIN is required}
+      ZITADEL_MANAGEMENT_PAT: ${ZITADEL_PAT:?ZITADEL_PAT is required}
+      ZITADEL_HUB_PROJECT_ID: ${ZITADEL_HUB_PROJECT_ID:-}
+      AUTHZ_CACHE_TTL_SECONDS: ${AUTHZ_CACHE_TTL_SECONDS:-10}
+      PAT_CACHE_TTL_SECONDS: ${PAT_CACHE_TTL_SECONDS:-15}
+    expose:
+      - "4307"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4307/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - heimdall-net
+
+  heimdall-web:
+    image: ${HEIMDALL_WEB_IMAGE:-heimdall-web:latest}
+    build:
+      context: ../heimdall-web
+      dockerfile: Dockerfile
+      args:
+        VITE_HEIMDALL_API_URL: https://${HEIMDALL_DOMAIN:?HEIMDALL_DOMAIN is required}
+        VITE_ZITADEL_ISSUER_URL: https://${HEIMDALL_DOMAIN:?HEIMDALL_DOMAIN is required}
+        VITE_ZITADEL_CLIENT_ID: ${VITE_ZITADEL_CLIENT_ID:?VITE_ZITADEL_CLIENT_ID is required}
+        VITE_OIDC_REDIRECT_URI: https://${HEIMDALL_DOMAIN:?HEIMDALL_DOMAIN is required}/callback
+    container_name: heimdall-web
+    restart: unless-stopped
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    networks:
+      - heimdall-net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: heimdall-caddy
+    restart: unless-stopped
+    depends_on:
+      zitadel:
+        condition: service_healthy
+      heimdall-api:
+        condition: service_healthy
+      heimdall-web:
+        condition: service_healthy
+    environment:
+      CADDY_SITE_ADDRESS: ${HEIMDALL_DOMAIN:?HEIMDALL_DOMAIN is required}
+      HEIMDALL_API_UPSTREAM: heimdall-api:4307
+      HEIMDALL_WEB_UPSTREAM: heimdall-web:80
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - heimdall-net
+
+  # ---------------------------------------------------------------------------
+  # Optional Observability Stack (--profile observability)
+  # Bound to 127.0.0.1 only — access via SSH tunnel or VPN/Tailscale
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: heimdall-prometheus
+    profiles: ["observability"]
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=30d"
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./observability/prometheus.prod.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - heimdall-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: heimdall-grafana
+    profiles: ["observability"]
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+      - loki
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    networks:
+      - heimdall-net
+
+  loki:
+    image: grafana/loki:3.1.1
+    container_name: heimdall-loki
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "127.0.0.1:${LOKI_PORT:-3100}:3100"
+    volumes:
+      - ./observability/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks:
+      - heimdall-net
+
+  promtail:
+    image: grafana/promtail:3.1.1
+    container_name: heimdall-promtail
+    profiles: ["observability"]
+    restart: unless-stopped
+    depends_on:
+      - loki
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./observability/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - heimdall-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+
+networks:
+  heimdall-net:
+    driver: bridge

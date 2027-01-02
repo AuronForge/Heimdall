@@ -23,7 +23,7 @@
 	# Heimdall Control & Authorization API
 	@heimdall_api path /v1/*
 	handle @heimdall_api {
-		reverse_proxy {$HEIMDALL_API_UPSTREAM:heimdall-api:3000} {
+		reverse_proxy {$HEIMDALL_API_UPSTREAM:heimdall-api:4307} {
 			header_up Host {http.request.host}
 			header_up X-Real-IP {http.request.remote.host}
 			header_up X-Forwarded-Proto https

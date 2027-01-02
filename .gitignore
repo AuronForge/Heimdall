@@ -10,6 +10,7 @@
 # Secrets & local runtime state (NEVER commit)
 **/.env
 **/.env.local
+**/.env.prod
 heimdall-infra/machinekey/
 heimdall-infra/backups/
 heimdall-infra/data/
