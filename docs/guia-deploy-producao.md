@@ -65,8 +65,25 @@ Ao final do `bootstrap.mjs`, copie da saída:
 
 ## 4. Subir a Stack Completa (API + Portal Web)
 
+### Opção A — Buildando direto no servidor
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+### Opção B — Puxando imagens prontas do GHCR (mais rápido, sem compilar na VPS)
+No GitHub Actions (`.github/workflows/cd-containers.yml`), cada push em `develop`, `release/*`, `main` ou tag `v*` publica automaticamente:
+- `ghcr.io/auronforge/heimdall-api:<tag>`
+- `ghcr.io/auronforge/heimdall-web:<tag>`
+
+> **Dica:** para a imagem `heimdall-web` já sair do GHCR com o `VITE_ZITADEL_CLIENT_ID` e `HEIMDALL_DOMAIN` de produção, cadastre ambos em **Settings → Secrets and variables → Actions → Variables** no repositório `AuronForge/Heimdall`.
+
+No servidor, descomente `HEIMDALL_API_IMAGE` e `HEIMDALL_WEB_IMAGE` no `.env.prod` e rode:
+```bash
+# Se o pacote GHCR for privado, faça login uma vez com um GitHub PAT (read:packages):
+# echo "$GHCR_TOKEN" | docker login ghcr.io -u <usuario> --password-stdin
+
+docker compose -f docker-compose.prod.yml --env-file .env.prod pull
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --no-build
 ```
 
 O container `heimdall-api` executa automaticamente as **migrations SQL** (`node dist/shared/db/migrate.js`) antes de iniciar o servidor Fastify.

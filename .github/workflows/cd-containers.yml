@@ -1,0 +1,155 @@
+name: CD — Publish Docker Images (GHCR)
+
+on:
+  push:
+    branches: [develop, "release/**", main]
+    tags: ["v*.*.*"]
+    paths:
+      - "heimdall-api/**"
+      - "heimdall-web/**"
+      - ".github/workflows/cd-containers.yml"
+  workflow_dispatch:
+    inputs:
+      heimdall_domain:
+        description: "Public HTTPS domain for heimdall-web build args (e.g. auth.auronforge.ai)"
+        required: false
+        default: "auth.auronforge.ai"
+      zitadel_client_id:
+        description: "OIDC PKCE Client ID for heimdall-web (defaults to repo var VITE_ZITADEL_CLIENT_ID)"
+        required: false
+        default: ""
+
+concurrency:
+  group: cd-containers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  OWNER_LOWER: auronforge
+
+jobs:
+  publish-api:
+    name: Build & Push heimdall-api
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Dockerfile exists
+        id: check
+        run: |
+          if [ -f "heimdall-api/Dockerfile" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Docker Buildx
+        if: steps.check.outputs.exists == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: steps.check.outputs.exists == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        if: steps.check.outputs.exists == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/heimdall-api
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Build and push heimdall-api image
+        if: steps.check.outputs.exists == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./heimdall-api
+          file: ./heimdall-api/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=heimdall-api
+          cache-to: type=gha,mode=max,scope=heimdall-api
+
+  publish-web:
+    name: Build & Push heimdall-web
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Dockerfile exists
+        id: check
+        run: |
+          if [ -f "heimdall-web/Dockerfile" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Docker Buildx
+        if: steps.check.outputs.exists == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: steps.check.outputs.exists == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        if: steps.check.outputs.exists == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.OWNER_LOWER }}/heimdall-web
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+
+      - name: Resolve Vite build args
+        if: steps.check.outputs.exists == 'true'
+        id: cfg
+        run: |
+          DOMAIN="${{ inputs.heimdall_domain || vars.HEIMDALL_DOMAIN || 'auth.auronforge.ai' }}"
+          CLIENT_ID="${{ inputs.zitadel_client_id || vars.VITE_ZITADEL_CLIENT_ID || 'CHANGE_ME_OIDC_PKCE_CLIENT_ID' }}"
+          echo "domain=${DOMAIN}" >> "$GITHUB_OUTPUT"
+          echo "client_id=${CLIENT_ID}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push heimdall-web image
+        if: steps.check.outputs.exists == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ./heimdall-web
+          file: ./heimdall-web/Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            VITE_HEIMDALL_API_URL=https://${{ steps.cfg.outputs.domain }}
+            VITE_ZITADEL_ISSUER_URL=https://${{ steps.cfg.outputs.domain }}
+            VITE_ZITADEL_CLIENT_ID=${{ steps.cfg.outputs.client_id }}
+            VITE_OIDC_REDIRECT_URI=https://${{ steps.cfg.outputs.domain }}/callback
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=heimdall-web
+          cache-to: type=gha,mode=max,scope=heimdall-web
